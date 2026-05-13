@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>로또 행운의 입체 추출기</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+        /* 커스텀 애니메이션 설정 */
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        @keyframes slideInBottom {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes slideInRight {
+            from { opacity: 0; transform: translateX(100%); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+        .animate-fade-in { animation: fadeIn 0.3s ease-out forwards; }
+        .animate-slide-bottom { animation: slideInBottom 0.4s ease-out forwards; }
+        .animate-slide-right { animation: slideInRight 0.4s ease-out forwards; }
+        
+        /* 스크롤바 숨기기 */
+        ::-webkit-scrollbar { display: none; }
+        
+        /* 3D 구슬 공통 트랜지션 (React와 동일한 곡선) */
+        .ball-physics {
+            transition: all 800ms cubic-bezier(0.25, 0.46, 0.45, 1.4);
+        }
+    </style>
+</head>
+<body class="min-h-screen bg-[#0d0d0d] text-white flex flex-col items-center justify-center p-4 font-sans select-none overflow-hidden touch-none">
+
+    <!-- 메인 컨테이너 (키링 기기 본체) -->
+    <div id="main-device" class="relative w-full max-sm:max-w-[340px] max-w-sm aspect-[1/1.1] bg-[#0d4a34] rounded-[2.5rem] border-[10px] border-[#222] shadow-2xl transition-all duration-200 cursor-pointer" style="box-shadow: 0 45px 90px -20px rgba(0,0,0,1), inset 0 0 60px rgba(0,0,0,0.7);">
+        
+        <!-- 상단 키링 고리 -->
+        <div class="absolute -top-14 left-1/2 -translate-x-1/2 w-14 h-20 border-[6px] border-neutral-600 rounded-t-full">
+            <div class="w-full h-full bg-gradient-to-b from-neutral-500/30 to-transparent"></div>
+        </div>
+
+        <div class="p-5 h-full flex flex-col">
+            <!-- 기기 헤더 -->
+            <div class="flex justify-between items-start mb-2 px-1">
+                <div>
+                    <div class="flex items-center gap-1.5">
+                        <span class="text-3xl font-black italic tracking-tighter text-white drop-shadow-md">LOTTO</span>
+                        <div class="flex gap-0.5">
+                            <div class="w-5 h-5 bg-orange-500 rounded-full text-[9px] font-black flex items-center justify-center shadow-lg">6</div>
+                            <div class="w-5 h-5 bg-orange-500 rounded-full text-[9px] font-black flex items-center justify-center shadow-lg">45</div>
+                        </div>
+                    </div>
+                    <p class="text-[10px] font-bold text-yellow-400/90 mt-0.5 uppercase tracking-tight">Choice your own luck</p>
+                </div>
+                
+                <!-- 상단 제어 버튼 -->
+                <div class="flex gap-2">
+                    <button id="btn-open-history" class="p-2 bg-black/50 rounded-full border border-white/10 hover:bg-black/70 transition-all shadow-xl active:scale-90">
+                        <i data-lucide="folder-open" class="w-5 h-5 text-yellow-400"></i>
+                    </button>
+                    <button id="btn-open-settings" class="p-2 bg-black/50 rounded-full border border-white/10 hover:bg-black/70 transition-all shadow-xl active:scale-90">
+                        <i data-lucide="settings" class="w-5 h-5 text-emerald-400"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 기기 내부 (구슬 챔버) -->
+            <div class="flex-1 relative bg-[#042f20] rounded-[1.5rem] border border-white/10 overflow-hidden shadow-inner flex flex-col">
+                
+                <!-- 상단 믹싱 존 -->
+                <div class="h-1/3 w-full relative border-b border-white/5">
+                    <div class="absolute inset-0 bg-gradient-to-b from-black/50 to-transparent"></div>
+                    <div class="absolute bottom-1.5 right-3 text-[7px] font-black text-white/10 italic tracking-widest uppercase">Precision Rail System</div>
+                </div>
+
+                <!-- 하단 레일 구역 (JS로 구슬이 렌더링될 곳) -->
+                <div class="flex-1 flex justify-between px-3 pb-3 pt-1 gap-2" id="rails-container">
+                    <!-- JS에서 5개의 레일이 자동 생성됩니다 -->
+                </div>
+                
+                <!-- 유리막 반사 효과 -->
+                <div class="absolute inset-0 pointer-events-none">
+                    <div class="absolute inset-0 bg-gradient-to-tr from-white/5 via-transparent to-transparent opacity-50"></div>
+                    <div class="absolute top-0 left-0 w-full h-[2px] bg-white/10"></div>
+                </div>
+            </div>
+        </div>
+        <div class="absolute inset-0 pointer-events-none rounded-[2.3rem] bg-gradient-to-br from-white/10 via-transparent to-black/20 border border-white/10"></div>
+    </div>
+
+    <!-- 하단 HUD (결과 및 액션 버튼) -->
+    <div class="mt-10 flex flex-col items-center gap-6 w-full max-w-sm">
+        <!-- 결과 번호 컨테이너 -->
+        <div id="results-container" class="flex flex-wrap justify-center gap-2.5 min-h-[48px]">
+            <!-- JS로 당첨 번호가 렌더링됩니다 -->
+        </div>
+        
+        <div class="flex gap-4 w-full px-4">
+            <button id="btn-save" class="flex-1 py-4 bg-zinc-800/80 backdrop-blur-sm rounded-2xl hover:bg-zinc-700 active:scale-95 transition-all border border-white/5 flex items-center justify-center gap-2 shadow-2xl">
+                <i data-lucide="folder-plus" class="w-5 h-5 text-yellow-500"></i>
+                <span class="font-bold text-sm">보관하기</span>
+            </button>
+            <button id="btn-shuffle" class="flex-[1.6] py-4 bg-emerald-500 text-white font-black rounded-2xl shadow-[0_6px_0_#059669,0_12px_24px_rgba(16,185,129,0.3)] active:shadow-none active:translate-y-[6px] transition-all flex items-center justify-center gap-3 text-lg">
+                <i id="shuffle-icon" data-lucide="refresh-cw" class="w-[22px] h-[22px] transition-transform duration-500"></i>
+                행운 섞기
+            </button>
+        </div>
+    </div>
+
+    <!-- 푸터 -->
+    <div class="mt-8 flex flex-col items-center gap-1">
+        <p class="text-zinc-700 text-[10px] font-bold uppercase tracking-[0.4em]">GreyRock Co., Ltd.</p>
+        <div class="w-12 h-0.5 bg-emerald-500/20 rounded-full"></div>
+    </div>
+
+    <!-- 설정 모달 -->
+    <div id="settings-modal" class="fixed inset-0 bg-black/90 backdrop-blur-2xl items-center justify-center p-8 z-[100] hidden animate-fade-in">
+        <div class="bg-zinc-900 w-full max-w-xs rounded-[3rem] p-10 border border-white/10 shadow-2xl relative">
+            <button id="btn-close-settings" class="absolute top-8 right-8 text-zinc-500 hover:text-white transition-colors">
+                <i data-lucide="x" class="w-6 h-6"></i>
+            </button>
+            <h2 class="text-xl font-bold mb-12 flex items-center gap-2">
+                <i data-lucide="settings" class="w-[22px] h-[22px] text-emerald-500"></i> Simulator
+            </h2>
+            <div class="space-y-10">
+                <div class="flex items-center justify-between">
+                    <span class="font-bold text-zinc-400">Audio Feedback</span>
+                    <button id="toggle-sound" class="w-14 h-8 rounded-full relative transition-all bg-emerald-500 shadow-[0_0_15px_rgba(16,185,129,0.5)]">
+                        <div class="absolute top-1 w-6 h-6 bg-white rounded-full shadow-lg transition-all right-1"></div>
+                    </button>
+                </div>
+                <div class="flex items-center justify-between">
+                    <span class="font-bold text-zinc-400">Haptic Pulse</span>
+                    <button id="toggle-haptic" class="w-14 h-8 rounded-full relative transition-all bg-emerald-500 shadow-[0_0_15px_rgba(16,185,129,0.5)]">
+                        <div class="absolute top-1 w-6 h-6 bg-white rounded-full shadow-lg transition-all right-1"></div>
+                    </button>
+                </div>
+            </div>
+            <button id="btn-confirm-settings" class="w-full mt-14 py-4 bg-white text-black font-black rounded-2xl active:scale-95 transition-transform shadow-xl">Confirm</button>
+        </div>
+    </div>
+
+    <!-- 보관함 모달 -->
+    <div id="history-modal" class="fixed inset-0 bg-[#0d0d0d] flex-col z-[100] hidden animate-slide-right">
+        <div class="p-7 border-b border-white/10 flex justify-between items-center bg-zinc-900/40 backdrop-blur-xl">
+            <button id="btn-close-history" class="flex items-center gap-2 font-bold text-zinc-400 hover:text-white transition-colors">
+                <i data-lucide="chevron-left" class="w-6 h-6"></i> Return
+            </button>
+            <h2 class="text-xl font-black italic tracking-tighter uppercase">Vault History</h2>
+            <button id="btn-clear-history" class="text-red-400 text-xs font-bold flex items-center gap-1.5 hover:bg-red-400/10 px-4 py-2 rounded-full border border-red-400/20 transition-all">
+                <i data-lucide="trash-2" class="w-[14px] h-[14px]"></i> Wipe All
+            </button>
+        </div>
+        
+        <div id="history-list" class="flex-1 overflow-y-auto p-6 space-y-5 bg-gradient-to-b from-black/40 to-transparent">
+            <!-- JS로 보관 내역이 렌더링됩니다 -->
+        </div>
+    </div>
+
+    <script>
+        // 초기화 및 아이콘 렌더링
+        lucide.createIcons();
+
+        // ------------------
+        // 상태 및 변수 선언
+        // ------------------
+        let ballsData = [];
+        let isShaking = false;
+        let soundEnabled = true;
+        let hapticEnabled = true;
+        let resultNumbers = [];
+        let savedGames = JSON.parse(localStorage.getItem('lotto_history')) || [];
+        let audioContext = null;
+
+        // DOM 요소
+        const railsContainer = document.getElementById('rails-container');
+        const resultsContainer = document.getElementById('results-container');
+        const historyList = document.getElementById('history-list');
+        const mainDevice = document.getElementById('main-device');
+        const shuffleIcon = document.getElementById('shuffle-icon');
+
+        // ------------------
+        // 코어 로직
+        // ------------------
+
+        // 구슬 초기화 및 HTML 뼈대 생성
+        function initDevice() {
+            // 구슬 데이터 생성 (빨강 6, 흰색 39)
+            for (let i = 0; i < 6; i++) ballsData.push({ id: `red-${i}`, color: 'red' });
+            for (let i = 0; i < 39; i++) ballsData.push({ id: `white-${i}`, color: 'white' });
+            
+            // 무작위 셔플 후 위치 부여
+            ballsData.sort(() => Math.random() - 0.5);
+            ballsData.forEach((ball, index) => {
+                ball.col = Math.floor(index / 9);
+                ball.row = index % 9;
+                ball.delay = index * 0.004;
+                
+                // 각 구슬별 DOM 엘리먼트 생성
+                const el = document.createElement('div');
+                el.className = `w-[24px] h-[24px] rounded-full relative ball-physics pointer-events-none z-10`;
+                if (ball.color === 'red') {
+                    el.classList.add('bg-gradient-to-br', 'from-red-400', 'via-red-600', 'to-red-900');
+                    el.style.boxShadow = '0 4px 8px rgba(0,0,0,0.5), 0 0 15px rgba(220,38,38,0.4)';
+                } else {
+                    el.classList.add('bg-gradient-to-br', 'from-white', 'via-zinc-200', 'to-zinc-400');
+                    el.style.boxShadow = '0 4px 8px rgba(0,0,0,0.5)';
+                }
+                
+                // 3D 디테일 추가
+                el.innerHTML = `
+                    <div class="absolute top-[15%] left-[20%] w-[40%] h-[25%] bg-white/60 rounded-[100%] filter blur-[1px] -rotate-[35deg]"></div>
+                    <div class="absolute top-[10%] right-[15%] w-[10%] h-[10%] bg-white/40 rounded-full filter blur-[0.5px]"></div>
+                    <div class="absolute bottom-[10%] left-[25%] w-[50%] h-[15%] bg-white/10 rounded-full filter blur-[1px]"></div>
+                `;
+                ball.element = el;
+            });
+
+            // 5개 레일 UI 뼈대 생성
+            for (let c = 0; c < 5; c++) {
+                const railWrapper = document.createElement('div');
+                railWrapper.className = 'relative flex-1 flex';
+                
+                // 레일 배경
+                railWrapper.innerHTML += `<div class="absolute inset-y-0 left-0 w-[70%] bg-black/50 rounded-full shadow-[inset_3px_3px_8px_rgba(0,0,0,0.6)] border-r border-white/10 z-0"></div>`;
+                
+                // 구슬 컨테이너
+                const ballContainer = document.createElement('div');
+                ballContainer.className = 'relative z-10 w-[70%] flex flex-col-reverse items-center pb-1.5 gap-[1.5px]';
+                ballContainer.id = `col-${c}`;
+                
+                // 옆면 숫자(1~9) 생성
+                const numbersWrapper = document.createElement('div');
+                numbersWrapper.className = 'flex-1 flex flex-col justify-between py-1.5 px-0.5 pointer-events-none';
+                for (let r = 0; r < 9; r++) {
+                    numbersWrapper.innerHTML += `<span class="text-[10px] font-black text-white/60 italic text-center leading-none drop-shadow-[0_1px_1px_rgba(0,0,0,0.8)]">${(c * 9) + (r + 1)}</span>`;
+                }
+
+                railWrapper.appendChild(ballContainer);
+                railWrapper.appendChild(numbersWrapper);
+                railsContainer.appendChild(railWrapper);
+            }
+
+            renderBallsToDOM();
+            updateResults();
+            renderHistoryList();
+        }
+
+        // 현재 ballsData 상태에 맞춰 구슬 DOM 요소 배치 적용
+        function renderBallsToDOM() {
+            for (let c = 0; c < 5; c++) {
+                const colEl = document.getElementById(`col-${c}`);
+                colEl.innerHTML = ''; // 요소 비우기
+                
+                // 해당 컬럼의 구슬들 찾아서 정렬 후 배치
+                const colBalls = ballsData.filter(b => b.col === c).sort((a, b) => b.row - a.row);
+                colBalls.forEach(ball => {
+                    colEl.appendChild(ball.element);
+                });
+            }
+        }
+
+        // 결과 번호 업데이트 및 HUD 렌더링
+        function updateResults() {
+            resultNumbers = ballsData.filter(b => b.color === 'red')
+                                     .map(b => (b.col * 9) + (b.row + 1))
+                                     .sort((a, b) => a - b);
+            
+            resultsContainer.innerHTML = '';
+            resultNumbers.forEach((num, i) => {
+                const el = document.createElement('div');
+                el.className = 'w-12 h-12 bg-white text-[#0d4a34] rounded-full flex items-center justify-center font-black text-xl shadow-[0_6px_0_#bbb,0_10px_20px_rgba(0,0,0,0.4)] animate-slide-bottom';
+                el.style.animationDelay = `${i * 0.12}s`;
+                el.innerText = num;
+                resultsContainer.appendChild(el);
+            });
+        }
+
+        // 물리적 섞기 엔진
+        function shuffle() {
+            if (isShaking) return;
+            isShaking = true;
+
+            // 기기 애니메이션
+            mainDevice.style.transform = 'scale(0.96) rotate(1deg)';
+            shuffleIcon.classList.add('animate-spin');
+            
+            // 효과음 재생 타이머
+            const soundTimer = setInterval(playGrainSound, 65);
+            triggerHaptic();
+
+            // 1. 산개(Scatter) 페이즈: 구슬들이 위쪽 공간에서 섞임
+            ballsData.forEach((ball, index) => {
+                // 레일 공간 내에서만 무작위 이동
+                const shuffleX = (Math.random() - 0.5) * 12; 
+                const shuffleY = -150 - Math.random() * 120;
+                
+                ball.element.style.transitionDelay = '0s';
+                ball.element.style.transform = `translate(${shuffleX}px, ${shuffleY}px) scale(0.9)`;
+                ball.element.style.opacity = '0.6';
+                ball.element.classList.add('blur-[0.5px]');
+            });
+
+            // 2. 내부 데이터 재정렬
+            setTimeout(() => {
+                ballsData.sort(() => Math.random() - 0.5);
+                ballsData.forEach((b, i) => {
+                    b.col = Math.floor(i / 9);
+                    b.row = i % 9;
+                    b.delay = (i % 9) * 0.06 + Math.random() * 0.12; // 낙하 시퀀스 딜레이
+                });
+                
+                updateResults();
+                renderBallsToDOM(); // DOM을 새로운 순서로 재배치 (아직 공중에 떠있는 상태)
+
+                // 3. 낙하(Resolve) 페이즈
+                // 브라우저 리플로우 강제 유발로 트랜지션 적용 보장
+                setTimeout(() => {
+                    ballsData.forEach(ball => {
+                        ball.element.style.transitionDelay = `${ball.delay}s`;
+                        ball.element.style.transform = `translate(0, 0) scale(1)`;
+                        ball.element.style.opacity = '1';
+                        ball.element.classList.remove('blur-[0.5px]');
+                    });
+                }, 50);
+
+            }, 400); // 떠오른 후 대기 시간
+
+            // 4. 종료 처리
+            setTimeout(() => {
+                clearInterval(soundTimer);
+                mainDevice.style.transform = 'scale(1) rotate(0deg)';
+                shuffleIcon.classList.remove('animate-spin');
+                isShaking = false;
+            }, 1100);
+        }
+
+        // ------------------
+        // 사운드 및 햅틱
+        // ------------------
+        function playGrainSound() {
+            if (!soundEnabled) return;
+            if (!audioContext) audioContext = new (window.AudioContext || window.webkitAudioContext)();
+            if (audioContext.state === 'suspended') audioContext.resume();
+            
+            const ctx = audioContext;
+            const bufferSize = ctx.sampleRate * 0.1;
+            const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+            const data = buffer.getChannelData(0);
+            for (let j = 0; j < bufferSize; j++) data[j] = Math.random() * 2 - 1;
+
+            const noise = ctx.createBufferSource();
+            noise.buffer = buffer;
+            const filter = ctx.createBiquadFilter();
+            filter.type = 'bandpass';
+            filter.frequency.value = 2200 + Math.random() * 1800;
+            filter.Q.value = 10;
+            const gain = ctx.createGain();
+            gain.gain.setValueAtTime(0.012, ctx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.05);
+
+            noise.connect(filter);
+            filter.connect(gain);
+            gain.connect(ctx.destination);
+            noise.start();
+        }
+
+        function triggerHaptic() {
+            if (hapticEnabled && navigator.vibrate) {
+                navigator.vibrate([8]);
+            }
+        }
+
+        // ------------------
+        // 보관함(History) 로직
+        // ------------------
+        function saveToHistory() {
+            if(resultNumbers.length === 0 || isShaking) return;
+            
+            const newGame = { 
+                id: Date.now(), 
+                numbers: [...resultNumbers], 
+                date: new Date().toLocaleString() 
+            };
+            savedGames = [newGame, ...savedGames];
+            localStorage.setItem('lotto_history', JSON.stringify(savedGames));
+            
+            if (hapticEnabled && navigator.vibrate) navigator.vibrate(50);
+            renderHistoryList();
+            
+            // 시각적 피드백
+            const btn = document.getElementById('btn-save');
+            btn.classList.add('bg-green-700');
+            setTimeout(() => btn.classList.remove('bg-green-700'), 200);
+        }
+
+        function deleteOne(id) {
+            savedGames = savedGames.filter(g => g.id !== id);
+            localStorage.setItem('lotto_history', JSON.stringify(savedGames));
+            renderHistoryList();
+        }
+
+        function clearAll() {
+            if(confirm("모든 보관 내역을 삭제하시겠습니까?")) {
+                savedGames = [];
+                localStorage.removeItem('lotto_history');
+                renderHistoryList();
+            }
+        }
+
+        function renderHistoryList() {
+            historyList.innerHTML = '';
+            
+            if (savedGames.length === 0) {
+                historyList.innerHTML = `
+                    <div class="h-full flex flex-col items-center justify-center text-zinc-700 gap-6 opacity-40 py-20">
+                        <i data-lucide="folder-open" class="w-20 h-20" stroke-width="0.5"></i>
+                        <p class="font-bold tracking-[0.2em] text-sm italic">NO DATA DETECTED</p>
+                    </div>
+                `;
+            } else {
+                savedGames.forEach((game) => {
+                    const card = document.createElement('div');
+                    card.className = "bg-zinc-900/60 rounded-[2rem] p-6 border border-white/5 relative shadow-2xl animate-slide-bottom";
+                    
+                    let numbersHtml = game.numbers.map(n => `
+                        <div class="flex-1 aspect-square bg-[#0d4a34] rounded-full flex items-center justify-center font-black text-sm border border-white/5 shadow-[inset_0_4px_8px_rgba(0,0,0,0.5),0_2px_4px_rgba(255,255,255,0.05)]">
+                            ${n}
+                        </div>
+                    `).join('');
+
+                    card.innerHTML = `
+                        <div class="flex justify-between items-center mb-4">
+                            <span class="text-[9px] text-zinc-500 font-mono tracking-widest uppercase bg-black/30 px-3 py-1 rounded-full">${game.date}</span>
+                            <button onclick="deleteOne(${game.id})" class="w-9 h-9 flex items-center justify-center text-zinc-500 hover:text-red-400 transition-all bg-black/40 rounded-full border border-white/5">
+                                <i data-lucide="x" class="w-[18px] h-[18px]"></i>
+                            </button>
+                        </div>
+                        <div class="flex justify-between gap-2">
+                            ${numbersHtml}
+                        </div>
+                    `;
+                    historyList.appendChild(card);
+                });
+            }
+            lucide.createIcons(); // 동적 렌더링된 아이콘 적용
+        }
+
+        // ------------------
+        // UI 이벤트 바인딩
+        // ------------------
+        mainDevice.addEventListener('click', shuffle);
+        document.getElementById('btn-shuffle').addEventListener('click', shuffle);
+        document.getElementById('btn-save').addEventListener('click', saveToHistory);
+        document.getElementById('btn-clear-history').addEventListener('click', clearAll);
+
+        // 모달 제어
+        const settingsModal = document.getElementById('settings-modal');
+        const historyModal = document.getElementById('history-modal');
+
+        document.getElementById('btn-open-settings').addEventListener('click', (e) => {
+            e.stopPropagation();
+            settingsModal.classList.remove('hidden');
+            settingsModal.classList.add('flex');
+        });
+        document.getElementById('btn-close-settings').addEventListener('click', () => {
+            settingsModal.classList.add('hidden');
+            settingsModal.classList.remove('flex');
+        });
+        document.getElementById('btn-confirm-settings').addEventListener('click', () => {
+            settingsModal.classList.add('hidden');
+            settingsModal.classList.remove('flex');
+        });
+
+        document.getElementById('btn-open-history').addEventListener('click', (e) => {
+            e.stopPropagation();
+            historyModal.classList.remove('hidden');
+            historyModal.classList.add('flex');
+        });
+        document.getElementById('btn-close-history').addEventListener('click', () => {
+            historyModal.classList.add('hidden');
+            historyModal.classList.remove('flex');
+        });
+
+        // 설정 토글 스위치 렌더링
+        const updateToggleUI = (btnId, state) => {
+            const btn = document.getElementById(btnId);
+            const thumb = btn.querySelector('div');
+            if (state) {
+                btn.className = "w-14 h-8 rounded-full relative transition-all bg-emerald-500 shadow-[0_0_15px_rgba(16,185,129,0.5)]";
+                thumb.className = "absolute top-1 w-6 h-6 bg-white rounded-full shadow-lg transition-all right-1";
+            } else {
+                btn.className = "w-14 h-8 rounded-full relative transition-all bg-zinc-800";
+                thumb.className = "absolute top-1 w-6 h-6 bg-white rounded-full shadow-lg transition-all left-1";
+            }
+        };
+
+        document.getElementById('toggle-sound').addEventListener('click', () => {
+            soundEnabled = !soundEnabled;
+            updateToggleUI('toggle-sound', soundEnabled);
+        });
+        document.getElementById('toggle-haptic').addEventListener('click', () => {
+            hapticEnabled = !hapticEnabled;
+            updateToggleUI('toggle-haptic', hapticEnabled);
+        });
+
+        // 앱 구동
+        initDevice();
+
+    </script>
+</body>
+</html>
